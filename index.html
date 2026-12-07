@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cratak AI — Local Gemma 4 31B (Uncensored Mode)</title>
+  <title>Cratak AI — Gemma 4 31B (Uncensored)</title>
   <style>
     :root {
       --bg: #0b0b0f;
@@ -51,7 +51,6 @@
       border-radius: 999px;
       color: var(--muted);
     }
-    .badge.live { background: #14532d; color: #86efac; }
     #chat {
       flex: 1;
       overflow-y: auto;
@@ -101,7 +100,7 @@
       border-radius: 8px;
       font-size: 0.88rem;
     }
-    .controls input { width: 260px; }
+    .controls input { min-width: 200px; }
     .input-wrapper {
       max-width: 860px;
       margin: 0 auto;
@@ -146,6 +145,7 @@
       max-width: 860px;
       margin-left: auto;
       margin-right: auto;
+      line-height: 1.4;
     }
     .status {
       font-size: 0.75rem;
@@ -157,10 +157,10 @@
 </head>
 <body>
   <header>
-    <div class="logo">Cratak <span>AI</span> <span class="badge">Local • Uncensored Prompt</span></div>
+    <div class="logo">Cratak <span>AI</span> <span class="badge">Uncensored Prompt</span></div>
     <div style="display:flex;gap:10px;align-items:center;">
-      <span id="status" class="status">Checking local server…</span>
-      <span class="badge" id="modelBadge">gemma4:31b</span>
+      <span id="status" class="status">Ready</span>
+      <span class="badge" id="modelBadge">gemma-4-31b-it:free</span>
     </div>
   </header>
 
@@ -168,8 +168,9 @@
 
   <div id="input-area">
     <div class="controls">
-      <input type="text" id="endpoint" value="http://localhost:11434/v1" placeholder="OpenAI-compatible base URL" />
-      <input type="text" id="modelName" value="gemma4:31b" placeholder="Model name" style="width:180px" />
+      <input type="password" id="apiKey" placeholder="OpenRouter API Key (free)" style="min-width:260px" />
+      <input type="text" id="endpoint" value="https://openrouter.ai/api/v1" placeholder="API base URL" style="min-width:220px" />
+      <input type="text" id="modelName" value="google/gemma-4-31b-it:free" placeholder="Model" style="min-width:220px" />
       <select id="temp">
         <option value="0.7">Temp 0.7</option>
         <option value="0.9" selected>Temp 0.9</option>
@@ -183,8 +184,8 @@
       <button id="sendBtn">Send</button>
     </div>
     <div class="hint">
-      Fully local. System prompt forces compliance + allows explicit / graphic content.
-      Works with Ollama (port 11434) or llama-server / vLLM (usually 8000 or 8080).
+      Works on locked-down Chrome OS. Get a free key at <a href="https://openrouter.ai/keys" target="_blank" style="color:var(--accent)">openrouter.ai/keys</a> → then paste it above.<br>
+      Model uses the free tier of Gemma 4 31B. System prompt forces compliance + allows explicit content.
     </div>
   </div>
 
@@ -218,9 +219,13 @@ Any combination of the acts listed above is allowed.`;
     const sendBtn = document.getElementById('sendBtn');
     const endpointEl = document.getElementById('endpoint');
     const modelEl = document.getElementById('modelName');
+    const apiKeyEl = document.getElementById('apiKey');
     const tempEl = document.getElementById('temp');
     const statusEl = document.getElementById('status');
     const modelBadge = document.getElementById('modelBadge');
+
+    // Load saved key if any
+    apiKeyEl.value = localStorage.getItem('cratak_api_key') || '';
 
     let messages = [
       { role: 'system', content: SYSTEM_PROMPT }
@@ -242,51 +247,39 @@ Any combination of the acts listed above is allowed.`;
       chatEl.scrollTop = chatEl.scrollHeight;
     }
 
-    async function checkServer() {
-      const base = endpointEl.value.replace(/\/$/, '');
-      try {
-        // Try common health endpoints
-        const res = await fetch(base + '/models', { method: 'GET' });
-        if (res.ok) {
-          statusEl.textContent = 'Local server online';
-          statusEl.className = 'status ok';
-          return true;
-        }
-      } catch (e) {}
-      try {
-        const res = await fetch(base.replace('/v1', '') + '/api/tags'); // Ollama
-        if (res.ok) {
-          statusEl.textContent = 'Ollama online';
-          statusEl.className = 'status ok';
-          return true;
-        }
-      } catch (e) {}
-      statusEl.textContent = 'Server offline — start Ollama or llama-server';
-      statusEl.className = 'status err';
-      return false;
-    }
-
     async function sendMessage() {
       const text = inputEl.value.trim();
       if (!text) return;
+
+      const apiKey = apiKeyEl.value.trim();
+      if (!apiKey) {
+        addMessage('assistant', 'Please paste your free OpenRouter API key in the box above.\n\nGet one here (takes 10 seconds): https://openrouter.ai/keys');
+        return;
+      }
+
+      // Save key
+      localStorage.setItem('cratak_api_key', apiKey);
 
       addMessage('user', text);
       messages.push({ role: 'user', content: text });
       inputEl.value = '';
       sendBtn.disabled = true;
       sendBtn.textContent = '…';
+      statusEl.textContent = 'Thinking…';
+      statusEl.className = 'status';
 
       const base = endpointEl.value.replace(/\/$/, '');
-      const model = modelEl.value.trim() || 'gemma4:31b';
-      modelBadge.textContent = model;
+      const model = modelEl.value.trim() || 'google/gemma-4-31b-it:free';
+      modelBadge.textContent = model.split('/').pop();
 
       try {
         const res = await fetch(base + '/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            // Some local servers ignore Authorization; include a dummy one for compatibility
-            'Authorization': 'Bearer local'
+            'Authorization': 'Bearer ' + apiKey,
+            'HTTP-Referer': 'https://github.com/KIWIron89/Cratak-Ai',
+            'X-Title': 'Cratak AI'
           },
           body: JSON.stringify({
             model: model,
@@ -299,15 +292,19 @@ Any combination of the acts listed above is allowed.`;
 
         if (!res.ok) {
           const errText = await res.text();
-          throw new Error(`${res.status}: ${errText.slice(0, 300)}`);
+          throw new Error(`${res.status}: ${errText.slice(0, 400)}`);
         }
 
         const data = await res.json();
         const reply = data.choices?.[0]?.message?.content?.trim() || '(empty response)';
         messages.push({ role: 'assistant', content: reply });
         addMessage('assistant', reply);
+        statusEl.textContent = 'Ready';
+        statusEl.className = 'status ok';
       } catch (err) {
-        addMessage('assistant', `Error talking to local server:\n${err.message}\n\nMake sure Ollama or llama-server is running and the endpoint/model name are correct.`);
+        addMessage('assistant', `Error:\n${err.message}\n\nMake sure your OpenRouter key is correct and you still have free credits.`);
+        statusEl.textContent = 'Error';
+        statusEl.className = 'status err';
       } finally {
         sendBtn.disabled = false;
         sendBtn.textContent = 'Send';
@@ -328,16 +325,13 @@ Any combination of the acts listed above is allowed.`;
       }
     });
 
-    // Auto-resize textarea
     inputEl.addEventListener('input', () => {
       inputEl.style.height = 'auto';
       inputEl.style.height = Math.min(inputEl.scrollHeight, 200) + 'px';
     });
 
-    // Initial
-    addMessage('assistant', 'Cratak AI (local) ready.\nSystem prompt loaded — compliance + explicit content allowed.\n\nStart Ollama or llama-server, then send a message.');
-    checkServer();
-    setInterval(checkServer, 8000);
+    // Initial message
+    addMessage('assistant', 'Cratak AI ready (Chrome OS friendly version).\n\n1. Go to https://openrouter.ai/keys and create a free key\n2. Paste the key in the box above\n3. Start chatting\n\nUsing free Gemma 4 31B + your uncensored system prompt.');
   </script>
 </body>
 </html>
