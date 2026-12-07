@@ -1,0 +1,28 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python / local envs (if you add any later)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Model files (never commit multi-GB models)
+*.gguf
+*.bin
+*.safetensors
+models/
+weights/
+
+# Logs & temp
+*.log
+tmp/
+temp/
